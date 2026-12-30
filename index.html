@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f8f9f7">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' blob:; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<title>遮页 · 在本机为截图添加实色遮挡</title>
+<meta name="description" content="在浏览器里手动遮住截图中的文字和图像，裁切、放大检查后导出扁平 PNG。文件留在本机，支持 PNG、JPEG 与 WebP。">
+<link rel="icon" href="src/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="src/styles.css">
+<script src="src/geometry.js" defer></script>
+<script src="src/input.js" defer></script>
+<script src="src/raster.js" defer></script>
+<script src="src/ticket.js" defer></script>
+<script src="src/art.js" defer></script>
+<script src="src/workspace.js" defer></script>
+<script src="src/ui.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#canvas">前往编辑画布</a>
+<header>
+ <div class="shell top">
+  <div class="brand"><img src="src/mark.svg" width="37" height="37" alt=""><h1>遮页</h1></div>
+  <div class="document"><bdi id="filename">观星之夜</bdi><span id="example">虚构示例</span><span id="dirty" hidden>有修改</span></div>
+  <div class="actions">
+   <div class="history">
+    <button class="icon" data-icon="undo" id="undo" aria-label="撤销" title="撤销" disabled></button>
+    <button class="icon" data-icon="redo" id="redo" aria-label="重做" title="重做" disabled></button>
+   </div>
+   <button class="icon" data-icon="question" id="help" aria-label="使用说明" title="使用说明"></button>
+   <button class="edge" data-icon="open" id="open">打开<span class="optional">图片</span></button>
+   <button class="primary" data-icon="export" id="export">导出<span class="optional">&nbsp;PNG</span></button>
+  </div>
+ </div>
+</header>
+<p id="nojs" class="shell">启用 JavaScript 后即可在浏览器内打开图片。图片处理无需上传。</p>
+<main class="shell">
+ <section id="desk" aria-label="图片工作区">
+  <div class="toolbar">
+   <div class="tools" role="group" aria-label="画布工具">
+    <button id="mask" data-icon="mask" aria-pressed="true" aria-label="遮挡" title="绘制或编辑实色遮挡框">遮挡</button>
+    <button id="crop" data-icon="crop" aria-pressed="false" aria-label="裁切" title="调整裁切区域">裁切</button>
+    <button id="pan" data-icon="hand" aria-pressed="false" aria-label="平移" title="拖动查看图像">平移</button>
+   </div>
+   <div class="zoom" role="group" aria-label="缩放">
+    <button id="out" class="icon" data-icon="minus" aria-label="缩小" title="缩小"></button>
+    <button id="actual" aria-label="缩放到百分之百" title="一个图片像素对应一个画布 CSS 像素">100%</button>
+    <button id="in" class="icon" data-icon="plus" aria-label="放大" title="放大"></button>
+    <button id="fit" class="icon" data-icon="fit" aria-label="适应窗口" title="适应窗口"></button>
+   </div>
+  </div>
+  <div class="surface" id="surface">
+   <canvas id="canvas" tabindex="0" width="1240" height="820" aria-label="图片编辑画布" aria-describedby="canvasHelp activeInfo">可使用旁边的遮挡列表与数值框调整每一处遮挡。</canvas>
+   <div class="pan-note" id="panNote" hidden>拖动画面查看细节</div>
+   <div class="selection-size" id="sizeTag" aria-hidden="true" hidden></div>
+  </div>
+  <div class="info">
+   <span data-icon="image" class="dimensions" id="sourceSize"></span>
+   <span data-icon="right" class="dims-arrow" hidden id="dimArrow"></span>
+   <span id="outputSize" hidden></span>
+   <span class="rule" aria-hidden="true"></span>
+   <p id="canvasHelp">在图上拖出遮挡框，拖动边角调整大小。</p>
+  </div>
+ </section>
+ <aside aria-label="调整遮挡和裁切" class="panel">
+  <section class="group masks" aria-labelledby="maskTitle">
+   <div class="panel-head">
+    <h2 id="maskTitle">遮挡区域 <span id="total">0</span></h2>
+    <button id="add" data-icon="plus" aria-label="添加遮挡框">添加</button>
+   </div>
+   <ol id="layers" aria-label="遮挡框列表"></ol>
+   <p class="hint" id="empty" hidden>在图上拖出矩形，或点击「添加」后调整数值。</p>
+  </section>
+  <section class="group props" aria-labelledby="properties">
+   <div class="panel-head">
+    <h2 id="properties">位置与大小</h2>
+    <button id="locate" class="icon" data-icon="target" title="定位到当前框" aria-label="定位到当前框"></button>
+   </div>
+   <p id="activeInfo" class="sr" aria-live="polite"></p>
+   <fieldset id="coords">
+    <legend class="sr">原图整数像素坐标</legend>
+    <label><span>左</span><input type="number" min="0" step="1" id="x" inputmode="numeric" aria-label="左边距，像素" aria-describedby="coordError"></label>
+    <label><span>上</span><input type="number" min="0" step="1" id="y" inputmode="numeric" aria-label="上边距，像素" aria-describedby="coordError"></label>
+    <label><span>宽</span><input type="number" min="1" step="1" id="w" inputmode="numeric" aria-label="宽度，像素" aria-describedby="coordError"></label>
+    <label><span>高</span><input type="number" min="1" step="1" id="h" inputmode="numeric" aria-label="高度，像素" aria-describedby="coordError"></label>
+   </fieldset>
+   <p class="error" id="coordError" role="alert"></p>
+   <div class="editrow" hidden id="editrow">
+    <button id="revert" type="button">还原</button>
+    <button id="apply" type="button" class="primary">应用数值</button>
+   </div>
+   <div id="colorBlock">
+    <h3>填充颜色</h3>
+    <div class="colors" role="group" aria-label="实色填充">
+     <button class="swatch ink" data-color="#152831" title="墨黑" aria-label="墨黑" aria-pressed="true" data-icon="check"></button>
+     <button class="swatch ivory" data-color="#FFFFFF" title="纯白" aria-label="纯白" aria-pressed="false" data-icon="check"></button>
+     <button class="swatch jade" data-color="#006957" title="松绿" aria-label="松绿" aria-pressed="false" data-icon="check"></button>
+     <button class="swatch rust" data-color="#BA3F20" title="朱红" aria-label="朱红" aria-pressed="false" data-icon="check"></button>
+     <label class="custom" title="选择其他实色"><span id="customPreview"></span><span id="hex">#152831</span><input type="color" id="color" aria-label="自定义实色" value="#152831"></label>
+    </div>
+   </div>
+   <div class="layer-actions" id="layerActions">
+    <button id="duplicate" data-icon="duplicate">复制</button>
+    <button id="front" data-icon="front">置顶</button>
+    <button id="remove" data-icon="trash">删除</button>
+   </div>
+   <div class="crop-tools" id="cropTools" hidden>
+    <p class="hint">框内是导出范围。拖动边角修改，或输入左、上、宽、高的像素数。</p>
+    <button id="restore" class="edge">恢复整张</button>
+    <button id="finish" class="primary">完成裁切</button>
+   </div>
+  </section>
+  <section class="group proof" aria-labelledby="readyTitle">
+   <h2 id="readyTitle" data-icon="shield">导出检查</h2>
+   <p class="hint" id="status" aria-live="polite">请确认需要隐藏的部分都已完整遮挡。</p>
+   <button id="review" class="edge" data-icon="eye">预览最终图片</button>
+  </section>
+ </aside>
+</main>
+<footer class="shell">
+ <span data-icon="lock">图片仅在本机处理</span>
+ <span class="formats">支持 PNG、JPEG 和 WebP</span>
+ <button type="button" id="reset">重新打开示例</button>
+</footer>
+<div id="notices" role="status" aria-live="polite"></div>
+<div id="drop" hidden><p data-icon="open">松开以选择一张图片</p></div>
+<dialog id="openBox" aria-labelledby="openTitle">
+ <div class="dialog-head"><h2 id="openTitle">打开图片</h2><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
+ <p>将一张截图拖到工作区，或从本机选择。也可以在页面内粘贴图片。</p>
+ <label for="image">静态 PNG、JPEG 或 WebP</label>
+ <input type="file" id="image" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp">
+ <p class="hint">文件不超过 24 MiB，最长边不超过 8192 像素，总面积不超过 1600 万像素。暂不支持动图、实况照片和 HEIC。</p>
+ <p id="picked"></p>
+ <p id="openError" class="error" role="alert"></p>
+ <div class="dialog-foot"><button data-close>取消</button><button id="load" class="primary" disabled>打开图片</button></div>
+</dialog>
+<dialog id="helpBox" aria-labelledby="helpTitle">
+ <div class="dialog-head"><h2 id="helpTitle">怎样遮住敏感内容</h2><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
+ <p>打开图片后，在姓名、号码、二维码等需要隐藏的信息上拖出实色框。四周稍微多留一点余量。工具不会识别敏感文字，也不能发现你漏掉的区域。</p>
+ <h3>查看局部</h3>
+ <p>点加号放大，选择「平移」拖动画面。触控设备可双指缩放。点缩放百分比回到一比一。需要调准边缘时，使用位置与大小的数值框。</p>
+ <h3>导出前复核</h3>
+ <p>导出会将裁切内的内容与实色框合成一张新的 PNG。透明背景铺白，不带源文件的元数据或可编辑图层。程序会解码新图片并核对框内像素，你仍需查看留在框外的内容。</p>
+ <dl>
+  <dt>移动所选框</dt><dd><kbd>方向键</kbd></dd>
+  <dt>每次移动 10 像素</dt><dd><kbd>Shift</kbd> + <kbd>方向键</kbd></dd>
+  <dt>平移视图</dt><dd>按住空格拖动</dd>
+  <dt>取消拖动</dt><dd><kbd>Esc</kbd></dd>
+  <dt>删除所选遮挡</dt><dd><kbd>Delete</kbd></dd>
+  <dt>撤销、重做</dt><dd>⌘ 或 Ctrl + Z、⇧ Z</dd>
+  <dt>打开导出预览</dt><dd>⌘ 或 Ctrl + S</dd>
+ </dl>
+ <p class="hint">方向键、空格与删除键在画布聚焦时生效。可通过 Tab 到达画布、列表以及所有编辑项。关闭网页或重新打开图片会清空编辑记录。</p>
+ <div class="dialog-foot"><button class="primary" data-close>明白了</button></div>
+</dialog>
+<dialog id="confirmBox" aria-labelledby="confirmTitle">
+ <div class="dialog-head"><h2 id="confirmTitle">替换当前图片？</h2></div>
+ <p>当前修改尚未导出。替换后会清空画布和编辑历史。</p>
+ <div class="dialog-foot"><button data-close autofocus>保留当前图片</button><button id="replace" class="danger">继续替换</button></div>
+</dialog>
+<dialog id="proofBox" aria-labelledby="proofTitle">
+ <div class="dialog-head">
+  <h2 id="proofTitle">导出预览</h2>
+  <button class="icon" data-close data-icon="close" aria-label="关闭"></button>
+ </div>
+ <div class="proof-line">
+  <p id="readback" role="status"></p>
+  <button class="edge" id="inspect" aria-pressed="false" hidden>查看原大</button>
+ </div>
+ <div id="preview" tabindex="0" role="region" aria-label="最终 PNG 图片，原大时可滚动查看" hidden><img id="flat" alt="已裁切并合并实色遮挡的导出预览"></div>
+ <p id="proofError" class="error" role="alert"></p>
+ <p id="proofNote" class="hint">请检查所有需要保护的内容都已完整遮盖，特别是边缘、重复文字与二维码。文件会另存为 PNG。</p>
+ <div class="dialog-foot"><span id="size"></span><button data-close>返回编辑</button><button id="download" class="primary" data-icon="export" disabled>保存 PNG</button></div>
+</dialog>
+</body>
+</html>

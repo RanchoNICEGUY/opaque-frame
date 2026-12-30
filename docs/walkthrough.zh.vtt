@@ -1,0 +1,23 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:01.603 line:1% position:50% size:60% align:center
+示例票根已遮住姓名和邮箱
+
+00:00:01.603 --> 00:00:03.943 line:1% position:50% size:60% align:center
+拖出实色框，遮住观测场次
+
+00:00:03.943 --> 00:00:05.867 line:1% position:50% size:60% align:center
+拖动右边缘，多留一点余量
+
+00:00:05.867 --> 00:00:07.722 line:1% position:50% size:60% align:center
+为新增的遮挡选用松绿
+
+00:00:07.722 --> 00:00:12.702 line:1% position:50% size:60% align:center
+输入像素数值，微调裁切范围
+
+00:00:12.702 --> 00:00:16.474 line:1% position:50% size:60% align:center
+预览成品，放大检查遮挡边缘
+
+00:00:16.474 --> 00:00:18.500 line:1% position:50% size:60% align:center
+保存一份扁平化 PNG
+
